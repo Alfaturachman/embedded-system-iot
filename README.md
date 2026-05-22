@@ -1,127 +1,289 @@
-# API IoT - Data Rumah
+<p align="center">
+  <img src="https://img.shields.io/badge/ESP32-Embedded%20System-E7352C?style=flat-square&logo=espressif" alt="ESP32">
+  <img src="https://img.shields.io/badge/PHP-8.x-777BB4?style=flat-square&logo=php" alt="PHP">
+  <img src="https://img.shields.io/badge/MySQL-5.7%2B-4479A1?style=flat-square&logo=mysql" alt="MySQL">
+  <img src="https://img.shields.io/badge/Node.js-22.x-339933?style=flat-square&logo=nodedotjs" alt="Node.js">
+  <img src="https://img.shields.io/badge/WhatsApp%20Bot-25D366?style=flat-square&logo=whatsapp" alt="WhatsApp">
+  <img src="https://img.shields.io/badge/UAS-Sistem%20Tertanam-0f172a?style=flat-square" alt="UAS">
+</p>
 
-Sistem API berbasis PHP (PDO) dan MySQL untuk menghubungkan perangkat IoT (ESP32/NodeMCU) dengan database terpusat, dilengkapi dashboard web modern dan bot WhatsApp.
+<h1 align="center">Smart Parking System</h1>
+<p align="center">Sistem parkir cerdas berbasis IoT — ESP32 + HC-SR04 + API + Dashboard + WhatsApp Bot</p>
+
+---
+
+## Daftar Isi
+
+- [Tentang Project](#-tentang-project)
+- [Fitur](#-fitur)
+- [Arsitektur Sistem](#-arsitektur-sistem)
+- [Struktur Folder](#-struktur-folder)
+- [Persyaratan](#-persyaratan)
+- [Instalasi](#-instalasi)
+- [Smart Parking System](#-smart-parking-system-uas)
+- [WhatsApp Bot](#-whatsapp-bot)
+- [API Endpoint (ESP32)](#-api-endpoint-esp32)
+- [Screenshot](#-screenshot)
+- [Video Demo](#-video-demo)
+- [Teknologi](#-teknologi)
+- [Lisensi](#-lisensi)
+
+---
+
+## Tentang Project
+
+Project ini adalah tugas **UAS Sistem Tertanam** yang mengimplementasikan **Smart Parking System** menggunakan ESP32. Sistem memonitoring 1 slot parkir secara real-time dengan deteksi jarak HC-SR04, menampilkan status di dashboard web, menghitung biaya parkir otomatis, dan dapat diakses via WhatsApp bot.
+
+| Aspek           | Detail                                 |
+| --------------- | -------------------------------------- |
+| **Mata Kuliah** | Sistem Tertanam (Embedded System)      |
+| **Tugas**       | Ujian Akhir Semester (UAS)             |
+| **Tema**        | Smart Parking System                   |
+| **Platform**    | ESP32 + Web API + MySQL + WhatsApp Bot |
+| **Tahun**       | 2026                                   |
+
+---
+
+## Fitur
+
+### Hardware
+
+| Fitur               | Komponen                                |
+| ------------------- | --------------------------------------- |
+| Deteksi jarak mobil | HC-SR04 Ultrasonic Sensor               |
+| Lampu indikator     | LED Merah (terisi) + LED Hijau (kosong) |
+
+### Web Dashboard
+
+| Fitur             | Detail                                      |
+| ----------------- | ------------------------------------------- |
+| Status real-time  | Visual slot parkir + jarak (update 5 detik) |
+| Live billing      | Durasi + biaya parkir (update tiap detik)   |
+| Riwayat parkir    | Tabel masuk/keluar + biaya                  |
+| Desain responsive | Dark mode, mobile friendly                  |
+
+### WhatsApp Bot
+
+| Fitur        | Detail                                     |
+| ------------ | ------------------------------------------ |
+| `!parkir`    | Cek status + durasi + biaya aktif          |
+| `!rekap`     | Riwayat parkir hari ini + total pendapatan |
+| Auto-reply   | Balas otomatis berdasarkan keyword         |
+| Log otomatis | Semua pesan tersimpan ke database          |
+
+### Billing System
+
+| Kondisi | Biaya            |
+| ------- | ---------------- |
+| < 1 jam | Rp **5.000**     |
+| 1 jam   | Rp **5.000**     |
+| 2 jam   | Rp **10.000**    |
+| n jam   | **n × Rp 5.000** |
+
+---
+
+## Arsitektur Sistem
+
+```
+┌──────────────────────────────────────────────────────────┐
+│                        ESP32                              │
+│  ┌──────────┐  ┌──────────────┐  ┌──────────────────┐   │
+│  │ HC-SR04  │  │ LED Merah    │  │ LED Hijau        │   │
+│  │ (jarak)  │  │ (terisi)     │  │ (kosong)         │   │
+│  └────┬─────┘  └──────┬───────┘  └────────┬─────────┘   │
+│       │               │                    │             │
+│       └───────────────┴────────────────────┘             │
+│                        │                                 │
+│                  WiFi (HTTP POST)                         │
+└────────────────────────┬─────────────────────────────────┘
+                         │
+                         ▼
+              ┌──────────────────┐
+              │  api.php (JSON)  │
+              │  - Update jarak  │
+              │  - Status enter/ │
+              │    exit + billing│
+              └────────┬─────────┘
+                       │
+                 ┌─────┴──────┐
+                 │  MySQL DB  │
+                 │  parking_  │
+                 │  slots     │
+                 │  parking_  │
+                 │  log       │
+                 │  parking_  │
+                 │  bills     │
+                 └─────┬──────┘
+                       │
+              ┌────────┴────────────────┐
+              │                         │
+              ▼                         ▼
+    ┌─────────────────┐     ┌──────────────────┐
+    │  Web Dashboard  │     │  WhatsApp Bot    │
+    │  (index.php)    │     │  (Node.js)       │
+    │  - Visual slot  │     │  - !parkir       │
+    │  - Live timer   │     │  - !rekap        │
+    │  - Riwayat      │     │  - Auto-reply    │
+    └─────────────────┘     └──────────────────┘
+```
+
+---
 
 ## Struktur Folder
 
 ```
-api-st/
+smart-parking-iot/
 ├── .gitignore
 ├── README.md
-├── style.css                     # Stylesheet dashboard Data Rumah
-│
-├── *.php                         # API & CRUD (latihan data_rumah)
-├── arduino_*.txt                 # Contoh kode ESP32 (data_rumah)
 │
 ├── wa-bot/                       # WhatsApp Bot (Node.js)
 │   ├── package.json
-│   ├── index.js                  # Bot utama (+ perintah !parkir)
+│   ├── index.js                  # Bot utama
 │   ├── wa_migration.sql          # Migration tabel WA
 │   └── node_modules/
 │
-└── smart-parking/                # 🚗 Smart Parking System (UAS)
+    └── smart-parking/                # Smart Parking System (UAS)
     ├── koneksi.php               # Koneksi database
     ├── api.php                   # JSON API untuk ESP32
-    ├── index.php                 # Dashboard parkir (dark mode)
-    ├── style.css                 # Stylesheet dark theme
+    ├── index.php                 # Dashboard parkir
+    ├── style.css                 # Dark theme stylesheet
     ├── parking.sql               # Migration tabel parkir
+    ├── dummy_data.sql            # Sample data (3 record)
     └── esp32_smart_parking.txt   # Arduino code ESP32
 ```
 
-## 1. Konfigurasi Database
+> **Catatan:** Folder `wa-bot` dan `smart-parking` terpisah karena menggunakan stack yang berbeda (Node.js vs PHP), namun berbagi database yang sama (`api-st`).
 
-Kredensial diatur dalam `koneksi.php`:
+---
+
+## Persyaratan
+
+### Software
+
+| Tools           | Minimal Versi           |
+| --------------- | ----------------------- |
+| XAMPP / Laragon | PHP 8.x + MySQL 5.7+    |
+| Node.js         | 18.x / 20.x / 22.x      |
+| npm             | 9+                      |
+| Web Browser     | Chrome / Firefox / Edge |
+
+### Hardware (untuk deployment)
+
+| Komponen                  | Jumlah     |
+| ------------------------- | ---------- |
+| ESP32 (NodeMCU / WROOM)   | 1          |
+| HC-SR04 Ultrasonic Sensor | 1          |
+| LED Merah                 | 1          |
+| LED Hijau                 | 1          |
+| Resistor 220Ω             | 2          |
+| Breadboard + Kabel jumper | Secukupnya |
+
+---
+
+## Instalasi
+
+### 1. Clone Repository
+
+```bash
+git clone https://github.com/username/smart-parking-iot.git
+cd smart-parking-iot
+```
+
+### 2. Setup Database
+
+Buat database `api-st` di phpMyAdmin / MySQL CLI, lalu jalankan migration:
+
+```bash
+# Migration smart parking
+mysql -u root api-st < smart-parking/parking.sql
+
+# (Opsional) Data dummy untuk testing
+mysql -u root api-st < smart-parking/dummy_data.sql
+
+# Migration WhatsApp bot
+mysql -u root api-st < wa-bot/wa_migration.sql
+```
+
+### 3. Konfigurasi Koneksi DB
+
+Edit `smart-parking/koneksi.php` jika kredensial MySQL berbeda:
 
 ```php
 $host     = "localhost";
+$dbname   = "api-st";
 $username = "root";
 $password = "";
-$database = "api-st";
 ```
 
-## 2. Skema Database
+### 4. Jalankan Web Server
 
-Buat database `api-st`, lalu jalankan:
+Akses dashboard melalui browser:
 
-```sql
-CREATE TABLE `data_rumah` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `nama` varchar(50) DEFAULT NULL,
-  `keterangan` varchar(255) DEFAULT NULL,
-  `status` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE `history` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `keterangan` text,
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE `sensor_log` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `data_rumah_id` int DEFAULT NULL,
-  `nilai` varchar(50) DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `data_rumah_id` (`data_rumah_id`),
-  CONSTRAINT `sensor_log_ibfk_1` FOREIGN KEY (`data_rumah_id`) REFERENCES `data_rumah` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+http://localhost/smart-parking/
 ```
 
-## 3. Fitur Web (Dashboard + CRUD)
-
-| Aksi          | URL                      | Tampilan                   |
-| ------------- | ------------------------ | -------------------------- |
-| Dashboard     | `index.php`              | Stats cards + tabel modern |
-| Tambah data   | `tambah.php`             | Form minimalis             |
-| Edit data     | `edit.php?id={id}`       | Form minimalis             |
-| Hapus data    | `hapus.php?id={id}`      | Konfirmasi + redirect      |
-| Detail (JSON) | `baca-siang.php?id={id}` | API endpoint               |
-
-Dashboard menampilkan statistik otomatis: total data dan jumlah per-status dengan warna aksen berbeda.
-
-## 4. Smart Parking System (UAS)
-
-Sistem monitoring parkir 1 slot menggunakan ESP32 + HC-SR04 + LED indikator.
-
-### 4.1 Hardware
-
-| Komponen  | Fungsi                                            | Pin GPIO                    |
-| --------- | ------------------------------------------------- | --------------------------- |
-| ESP32     | Kontrol utama + WiFi                              | -                           |
-| HC-SR04   | Deteksi jarak mobil (threshold ≤ 20cm = occupied) | TRIG = **5**, ECHO = **18** |
-| LED Merah | Menyala jika ada mobil                            | **19**                      |
-| LED Hijau | Menyala jika kosong                               | **21**                      |
-
-### 4.2 Database
-
-Jalankan `smart-parking/parking.sql`:
+### 5. Jalankan WhatsApp Bot
 
 ```bash
-mysql -u root api-st < smart-parking/parking.sql
+cd wa-bot
+npm install
+npm start
 ```
 
-Tabel:
+Scan QR code yang muncul di terminal dengan WhatsApp. Bot siap digunakan.
 
-- `parking_slots` — 1 slot with status & jarak
-- `parking_log` — riwayat masuk/keluar
-- `parking_bills` — billing parkir (enter_at, exit_at, durasi, biaya, status active/done)
+### 6. Upload ke ESP32
 
-Biaya parkir: **Rp 5.000 / jam** (flat, minimal Rp 5.000).<br>
-Rumus: `CEIL(durasi_menit / 60) × 5000`
+1. Buka `smart-parking/esp32_smart_parking.txt` di Arduino IDE
+2. Ganti `serverUrl` dengan IP server kamu (baris ~20)
+3. Sesuaikan SSID/password WiFi jika perlu
+4. Upload ke ESP32
 
-### 4.3 API Endpoint
+---
 
-`smart-parking/api.php`
+## Smart Parking System (UAS)
 
-| Method                        | Deskripsi                                                                        |
-| ----------------------------- | -------------------------------------------------------------------------------- |
-| **GET**                       | Ambil status slot parkir + `active_bill` jika ada                                |
-| **POST** `slot=1&distance=15` | Update jarak, otomatis deteksi occupied/empty, log, **dan billing (enter/exit)** |
+### Hardware Pinout
 
-Response GET saat terisi:
+| Komponen     | Fungsi             | Pin GPIO |
+| ------------ | ------------------ | -------- |
+| HC-SR04 TRIG | Trigger ultrasonik | **5**    |
+| HC-SR04 ECHO | Echo ultrasonik    | **18**   |
+| LED Merah    | Indikator terisi   | **19**   |
+| LED Hijau    | Indikator kosong   | **21**   |
+
+> Skema rangkaian:
+>
+> - HC-SR04 VCC → 5V, GND → GND
+> - LED Merah (+) → GPIO 19 (via resistor 220Ω), (-) → GND
+> - LED Hijau (+) → GPIO 21 (via resistor 220Ω), (-) → GND
+
+### Cara Kerja
+
+```
+ESP32 loop (setiap 3 detik):
+1. Baca jarak dari HC-SR04
+2. Kirim POST ke api.php: slot=1&distance=<jarak>
+3. API menentukan status:
+   - jarak ≤ 20cm → "occupied" (ada mobil)
+   - jarak > 20cm → "empty" (kosong)
+4. API UPDATE database + billing otomatis
+5. ESP32 terima response JSON
+6. ESP32 nyalakan LED sesuai status
+7. Dashboard web refresh tiap 5 detik via AJAX
+```
+
+### API Endpoint
+
+**URL:** `smart-parking/api.php`
+
+| Method   | Parameter            | Deskripsi                                   | Response                                          |
+| -------- | -------------------- | ------------------------------------------- | ------------------------------------------------- |
+| **GET**  | -                    | Ambil status slot + active bill             | `{slot_number, status, distance_cm, active_bill}` |
+| **POST** | `slot=1&distance=15` | Update jarak + deteksi enter/exit + billing | `{slot_number, status, distance_cm, active_bill}` |
+
+Contoh response GET saat terisi:
 
 ```json
 {
@@ -138,126 +300,95 @@ Response GET saat terisi:
 }
 ```
 
-### 4.4 Cara Kerja
+### Dashboard
 
-1. ESP32 baca jarak HC-SR04 setiap 3 detik
-2. Kirim POST ke `api.php` dengan `slot=1&distance=<jarak>`
-3. API update DB: jika ≤ 20cm → occupied, > 20cm → empty
-4. API log otomatis jika ada perubahan status (enter/exit)
-5. ESP32 terima response JSON, nyalakan LED sesuai status
-6. Dashboard `index.php` menampilkan status real-time (refresh tiap 5 detik)
+Akses `smart-parking/index.php` di browser untuk melihat:
 
-### 4.5 Dashboard
+- **Visual slot parkir** — SVG mobil dengan status (hijau/merah)
+- **Real-time monitor** — jarak + status update tiap 5 detik
+- **Billing aktif** — durasi parkir (counter live) + biaya
+- **Riwayat parkir** — semua transaksi dengan enter_at, exit_at, durasi, biaya
 
-Buka `smart-parking/index.php` di browser — tampilan dark mode dengan:
+---
 
-- Visual slot parkir (SVG mobil + status 🟢/🔴)
-- Status + jarak real-time (refresh tiap 5 detik)
-- **Kartu billing aktif** — durasi live counter (update tiap detik) + biaya实时
-- Riwayat parkir + biaya dari tabel `parking_bills`
+## WhatsApp Bot
 
-### 4.6 WhatsApp Bot
+### Fitur
 
-Cek status parkir dan rekap dari WhatsApp via bot:
+- Semua pesan masuk otomatis tersimpan ke tabel `wa_messages`
+- Auto-reply berdasarkan keyword dari tabel `wa_replies`
+- Perintah khusus parkir
 
-| Perintah  | Fungsi                                      |
-| --------- | ------------------------------------------- |
-| `!parkir` | Status slot (🟢 Kosong / 🔴 Terisi) + biaya |
-| `!rekap`  | Riwayat parkir hari ini + total pendapatan  |
+### Perintah Lengkap
 
-## 7. WhatsApp Bot
+| Perintah  | Fungsi                    | Contoh    |
+| --------- | ------------------------- | --------- |
+| `!help`   | Menampilkan bantuan       | `!help`   |
+| `!parkir` | Cek status parkir + biaya | `!parkir` |
+| `!rekap`  | Riwayat parkir hari ini   | `!rekap`  |
 
-Bot WhatsApp untuk memantau dan mengontrol device dari jarak jauh via chat.
+### Contoh Output
 
-### 7.1 Persiapan Database
+**`!parkir`** (saat terisi):
 
-Jalankan `wa-bot/wa_migration.sql` untuk membuat tabel `wa_messages` dan `wa_replies`:
-
-```bash
-mysql -u root api-st < wa-bot/wa_migration.sql
+```
+┌── *Smart Parking* ──
+│ 🔴 Slot 1: *Terisi* (15cm)
+│ Durasi: 2j 30m
+│ Biaya: Rp 15.000
+└─────────────────────
 ```
 
-### 7.2 Menjalankan Bot
+**`!rekap`**:
 
-```bash
-cd wa-bot
-npm start
+```
+┌── *Rekap Parkir Hari Ini* ──
+│ ✅ 12:00 | 180m | Rp 15.000
+│ ✅ 15:00 | 90m  | Rp 10.000
+│ ✅ 17:00 | 60m  | Rp 5.000
+│
+│ 💰 *Total: Rp 30.000*
+└──────────────────────────────
 ```
 
-Scan QR code yang muncul di terminal dengan WhatsApp Anda. Bot akan aktif dan siap menerima perintah.
-
-### 7.3 Fitur Bot
-
-- **Semua pesan masuk** otomatis tersimpan ke tabel `wa_messages`
-- **Auto-reply** berdasarkan keyword dari tabel `wa_replies`
-- **Riwayat perubahan** tercatat di tabel `history`
-
-### 7.4 Perintah
-
-| Perintah            | Fungsi                                        |
-| ------------------- | --------------------------------------------- |
-| `!list` / `!status` | Menampilkan semua device data_rumah           |
-| `!on 1`             | Menyalakan device data_rumah dengan ID        |
-| `!off 1`            | Mematikan device data_rumah dengan ID         |
-| `!detail 1`         | Menampilkan detail device data_rumah          |
-| `!parkir`           | Status parkir (🟢 kosong / 🔴 terisi + biaya) |
-| `!rekap`            | Riwayat parkir hari ini + total pendapatan    |
-| `!help`             | Menampilkan bantuan                           |
-
-### 7.5 Menambah Aturan Auto-Reply
-
-Masukkan data ke tabel `wa_replies`:
+### Menambah Aturan Auto-Reply
 
 ```sql
-INSERT INTO wa_replies (keyword, reply_text) VALUES ('pagi', 'Selamat pagi! Ada yang bisa dibantu?');
+INSERT INTO wa_replies (keyword, reply_text) VALUES
+('pagi', 'Selamat pagi! Ada yang bisa dibantu?'),
+('parkir', 'Ketik !parkir untuk melihat status parkir.');
 ```
 
-Bot akan otomatis membalas jika pesan mengandung keyword yang terdaftar.
+---
 
-## 8. API Endpoint untuk IoT
+## Screenshot
 
-`baca-siang.php?id={id}` — mendukung GET dan POST, mengembalikan JSON.
+| Dashboard                                                |
+| -------------------------------------------------------- |
+| ![Dashboard](screenshot/screencapture-smart-parking.png) |
 
-### GET — Baca status device
+---
 
-```
-GET /api-st/baca-siang.php?id=2
-```
+## Teknologi
 
-Response:
+| Stack          | Teknologi                                 |
+| -------------- | ----------------------------------------- |
+| **Hardware**   | ESP32, HC-SR04, LED                       |
+| **Backend**    | PHP 8.x (PDO), MySQL                      |
+| **Frontend**   | HTML5, CSS3, JavaScript (ES6+)            |
+| **Bot**        | Node.js, whatsapp-web.js, qrcode-terminal |
+| **Komunikasi** | HTTP REST JSON, WiFi (ESP32)              |
+| **Tools**      | Arduino IDE, XAMPP/Laragon, VS Code       |
 
-```json
-{
-    "id": "2",
-    "keterangan": "Lampu Ruang Tamu",
-    "status": "on"
-}
-```
+---
 
-### POST — Kirim data sensor + baca status
+## Lisensi
 
-```
-POST /api-st/baca-siang.php?id=2
-Content-Type: application/x-www-form-urlencoded
+Distributed under the MIT License. See `LICENSE` for more information.
 
-nilai=28
-```
+---
 
-## 9. Contoh ESP32 dengan WiFi
-
-File: `arduino_wifi.txt` — kode lengkap ESP32 yang membaca/ menulis status device via API.
-
-**Catatan:** ESP32 membutuhkan library **ArduinoJson** (versi 7.x). Install melalui Library Manager di Arduino IDE.
-
-## 10. Perbaikan dari versi sebelumnya
-
-- **PDO + Prepared Statements** — menggantikan `mysqli_query` dengan query parameter untuk keamanan SQL injection.
-- **JSON API** — endpoint IoT sekarang mengembalikan JSON, bukan HTML.
-- **Centralized config** — koneksi database ada di satu file (`koneksi.php`).
-- **XSS protection** — semua output HTML menggunakan `htmlspecialchars()`.
-- **Input validation** — validasi field wajib diisi sebelum diproses.
-- **Transactions** — operasi CRUD + log dibungkus transaction.
-- **Non-blocking Arduino** — `millis()` menggantikan `delay()`.
-- **WiFi reconnect** — ESP32 otomatis reconnect saat WiFi putus.
-- **Dashboard modern** — stats cards, tabel responsif, desain minimalis dengan CSS murni.
-- **WhatsApp Bot** — kontrol device via chat dengan Node.js + whatsapp-web.js.
+<p align="center">
+  <b>Smart Parking System</b> — UAS Sistem Tertanam<br>
+  Dibuat dengan untuk tugas akhir semester sistem tertanam
+</p>

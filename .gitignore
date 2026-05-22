@@ -2,4 +2,5 @@ wa-bot/node_modules/
 wa-bot/.wwebjs_auth/
 wa-bot/.wwebjs_cache/
 wa-bot/session/
+data-rumah/
 *.log
