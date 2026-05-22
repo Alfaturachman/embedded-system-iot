@@ -1,0 +1,133 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+
+// =======================
+// WIFI CONFIG
+// =======================
+const char* ssid = "KucingTerbang";
+const char* password = "123123123";
+
+// =======================
+// API URL
+// =======================
+const char* serverName = "http://10.121.184.245/api-st/baca-siang.php?id=2";
+
+// =======================
+// LED PIN
+// =======================
+const int ledPin = 21;
+
+void setup() {
+  Serial.begin(115200);
+
+  // Setup LED
+  pinMode(ledPin, OUTPUT);
+  digitalWrite(ledPin, LOW);
+
+  // =======================
+  // CONNECT WIFI
+  // =======================
+  WiFi.begin(ssid, password);
+
+  Serial.print("Menghubungkan WiFi");
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println();
+  Serial.println("WiFi Terhubung");
+  Serial.print("IP ESP32: ");
+  Serial.println(WiFi.localIP());
+}
+
+void loop() {
+
+  // Cek koneksi WiFi
+  if (WiFi.status() == WL_CONNECTED) {
+
+    HTTPClient http;
+
+    Serial.println("\nMengambil data API...");
+
+    // Mulai koneksi HTTP
+    http.begin(serverName);
+
+    // GET Request
+    int httpCode = http.GET();
+
+    // Jika berhasil
+    if (httpCode > 0) {
+
+      Serial.print("HTTP Response Code: ");
+      Serial.println(httpCode);
+
+      // Ambil payload JSON
+      String payload = http.getString();
+
+      Serial.println("Response:");
+      Serial.println(payload);
+
+      // =======================
+      // PARSE JSON
+      // =======================
+      DynamicJsonDocument doc(1024);
+
+      DeserializationError error = deserializeJson(doc, payload);
+
+      if (error) {
+        Serial.print("JSON Error: ");
+        Serial.println(error.c_str());
+        return;
+      }
+
+      // Ambil data JSON
+      int id = doc["id"];
+      String ket = doc["keterangan"].as<String>();
+      String status = doc["status"].as<String>();
+
+      // Print data
+      Serial.println("===== DATA =====");
+      Serial.print("ID         : ");
+      Serial.println(id);
+
+      Serial.print("Keterangan : ");
+      Serial.println(ket);
+
+      Serial.print("Status     : ");
+      Serial.println(status);
+
+      // =======================
+      // CONTROL LED
+      // =======================
+      if (status == "on") {
+        digitalWrite(ledPin, HIGH);
+        Serial.println("LED MENYALA");
+      } 
+      else {
+        digitalWrite(ledPin, LOW);
+        Serial.println("LED MATI");
+      }
+
+    } else {
+
+      Serial.print("HTTP Error: ");
+      Serial.println(http.errorToString(httpCode));
+
+    }
+
+    // Tutup koneksi
+    http.end();
+
+  } else {
+
+    Serial.println("WiFi Terputus");
+
+  }
+
+  // Delay 10 detik
+  delay(1000);
+}

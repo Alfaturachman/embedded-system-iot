@@ -1,0 +1,137 @@
+/*
+ * Smart Parking System - ESP32
+ * 1 HC-SR04 Ultrasonic + LED Merah/Hijau
+ *
+ * Pin (sama dengan arduino_uts.txt):
+ *   HC-SR04 TRIG -> GPIO 5
+ *   HC-SR04 ECHO -> GPIO 18
+ *   LED MERAH    -> GPIO 19
+ *   LED HIJAU    -> GPIO 21
+ */
+
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+
+const char* ssid     = "Wokwi-GUEST";
+const char* password = "";
+
+// Ganti dengan IP server kamu
+const char* serverUrl = "http://192.168.1.100/api-st/smart-parking/api.php";
+
+const int trigPin = 5;
+const int echoPin = 18;
+const int ledRedPin = 19;
+const int ledGreenPin = 21;
+
+unsigned long previousMillis = 0;
+const unsigned long INTERVAL_MS = 3000;
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  pinMode(ledRedPin, OUTPUT);
+  pinMode(ledGreenPin, OUTPUT);
+
+  digitalWrite(ledRedPin, LOW);
+  digitalWrite(ledGreenPin, LOW);
+
+  connectWiFi();
+}
+
+void loop() {
+  unsigned long now = millis();
+
+  if (WiFi.status() != WL_CONNECTED) {
+    connectWiFi();
+    previousMillis = now;
+    return;
+  }
+
+  if (now - previousMillis >= INTERVAL_MS) {
+    previousMillis = now;
+
+    int jarak = bacaJarak();
+    Serial.print("Jarak: ");
+    Serial.print(jarak);
+    Serial.println(" cm");
+
+    kirimData(jarak);
+  }
+}
+
+void connectWiFi() {
+  Serial.print("Menghubungkan ke WiFi");
+  WiFi.begin(ssid, password);
+  int attempts = 0;
+  while (WiFi.status() != WL_CONNECTED && attempts < 20) {
+    delay(500);
+    Serial.print(".");
+    attempts++;
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\nWiFi Terhubung!");
+  } else {
+    Serial.println("\nGagal terhubung ke WiFi.");
+  }
+}
+
+int bacaJarak() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  long duration = pulseIn(echoPin, HIGH, 30000);
+
+  if (duration == 0) {
+    return 999;
+  }
+
+  int jarak = duration * 0.0343 / 2;
+  return jarak;
+}
+
+void kirimData(int jarak) {
+  HTTPClient http;
+  http.begin(serverUrl);
+  http.addHeader("Content-Type", "application/x-www-form-urlencoded");
+
+  String postData = "slot=1&distance=" + String(jarak);
+  Serial.print("Mengirim: ");
+  Serial.println(postData);
+
+  int httpCode = http.POST(postData);
+
+  if (httpCode > 0) {
+    String response = http.getString();
+
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, response);
+
+    if (!error) {
+      const char* status = doc["status"];
+
+      Serial.print("Status: ");
+      Serial.println(status);
+
+      if (strcmp(status, "occupied") == 0) {
+        digitalWrite(ledRedPin, HIGH);
+        digitalWrite(ledGreenPin, LOW);
+        Serial.println("-> LED MERAH NYALA");
+      } else {
+        digitalWrite(ledRedPin, LOW);
+        digitalWrite(ledGreenPin, HIGH);
+        Serial.println("-> LED HIJAU NYALA");
+      }
+    }
+  } else {
+    Serial.print("Gagal kirim, kode: ");
+    Serial.println(httpCode);
+  }
+
+  http.end();
+}
